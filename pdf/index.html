@@ -527,7 +527,7 @@ body.lang-both .helpbody.lang-en { border-top: 1px solid var(--line); }
   </div>
 </div>
 
-<script>window.PE_VERSION='2026.11.29-0154';</script>
+<script>window.PE_VERSION='2026.11.29-0204';</script>
 <script type="text/plain" id="pdfjs-worker">/**
  * @licstart The following is the entire license notice for the
  * JavaScript code in this page
@@ -694,7 +694,8 @@ window.PE_STR = {
   generating: ['正在生成 PDF…', 'Generating PDF…'],
   confirmOverwrite: ['将直接覆盖原文件“{0}”。\n\n建议第一次先用“另存为”保存成新文件，确认无误后再覆盖。\n\n确定覆盖吗？',
     'This will overwrite the original file “{0}”.\n\nTip: use “Save As” first and check the result before overwriting.\n\nOverwrite now?'],
-  saveHow: ['保存 PDF', 'Save the PDF'], saveDownload: ['下载到「下载」文件夹', 'Download to the Downloads folder'],
+  saveHow: ['保存 PDF', 'Save the PDF'],
+  emptyPdf: ['生成的 PDF 是空的，请把这个情况告诉作者。', 'The PDF came out empty; please report this.'], saveDownload: ['下载到「下载」文件夹', 'Download to the Downloads folder'],
   saveShare: ['分享 / 保存到…（文件管理器、WPS、微信等）', 'Share / save to… (Files, other apps)'],
   savedTo: ['已保存：{0}', 'Saved: {0}'], downloaded: ['已下载：{0}', 'Downloaded: {0}'],
   downloadedFolder: ['已下载到“下载”文件夹：{0}', 'Saved to your Downloads folder: {0}'],
@@ -2106,6 +2107,28 @@ function downloadDataUrl(bytes, name) {
     r.readAsDataURL(new Blob([bytes], { type: 'application/pdf' }));
   });
 }
+/* hosted (service worker running): hand the PDF to sw.js and download it from save/<id>/<name> like a file on the site */
+async function swDownload(bytes, name) {
+  const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+  if (!sw) return false;
+  const id = uid() + uid();
+  const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const ok = await new Promise(res => {
+    const ch = new MessageChannel();
+    const timer = setTimeout(() => res(false), 4000);              // an older worker that doesn't know "save"
+    ch.port1.onmessage = e => { clearTimeout(timer); res(!!(e.data && e.data.ok && e.data.size === buf.byteLength)); };
+    sw.postMessage({ type: 'save', id, name, bytes: buf }, [ch.port2]);
+  });
+  if (!ok) return false;
+  // open it in a hidden frame (a navigation, so the worker answers it; <a download> requests skip the worker)
+  const f = document.createElement('iframe');
+  f.style.display = 'none';
+  f.src = 'save/' + id + '/' + encodeURIComponent(name);
+  document.body.appendChild(f);
+  setTimeout(() => f.remove(), 120000);
+  return true;
+}
+const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 function saveMobile(bytes, name) {
   const file = (() => { try { return new File([bytes], name, { type: 'application/pdf' }); } catch { return null; } })();
   const canShare = !!(file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
@@ -2114,7 +2137,7 @@ function saveMobile(bytes, name) {
     '<div style="display:flex;flex-direction:column;gap:10px"><button class="primary" data-a="dl"></button>' +
     (canShare ? '<button data-a="share"></button>' : '') + '<button data-a="close"></button></div></div>';
   m.querySelector('b').textContent = t('saveHow');
-  m.querySelector('p').textContent = name;
+  m.querySelector('p').textContent = name + ' · ' + kb(bytes.byteLength);
   m.querySelector('[data-a=dl]').textContent = '📥 ' + t('saveDownload');
   if (canShare) m.querySelector('[data-a=share]').textContent = '📤 ' + t('saveShare');
   m.querySelector('[data-a=close]').textContent = t('cancel');
@@ -2123,7 +2146,11 @@ function saveMobile(bytes, name) {
     if (!a) return;
     if (a === 'close') { m.remove(); return; }
     try {
-      if (a === 'dl') { await downloadDataUrl(bytes, name); toast(t('downloadedFolder', name), false, 5000); }
+      if (a === 'dl') {
+        if (!bytes.byteLength) throw new Error(t('emptyPdf'));
+        if (!(await swDownload(bytes, name))) await downloadDataUrl(bytes, name);
+        toast(t('downloadedFolder', name + '（' + kb(bytes.byteLength) + '）'), false, 6000);
+      }
       else { await navigator.share({ files: [file], title: name }); }
       m.remove();
     } catch (err) { if (err && err.name !== 'AbortError') toast(t('saveFail', err.message || err), true, 8000); }
