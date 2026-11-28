@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PDF 编辑器 / PDF Editor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1f2937">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
 :root {
   --bg: #e8eaed; --bar: #ffffff; --line: #d6d9de; --text: #1f2328; --muted: #6b7280;
@@ -2319,6 +2324,8 @@ window.addEventListener('beforeunload', e => { if (S.dirty && S.objs.length) { e
 applyI18n();
 applyViewClasses();
 setTool('select');
+// hosted on https: keep the editor on the device so it opens with no network (sw.js next to index.html)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
 fontsReady = initFonts().catch(e => { console.error(e); toast(t('fontFail', e.message), true, 6000); });
 updateUI();
 window.__PE = { S, SET, FONTS, buildPdf, openBytes, openFiles, changeSetting, printDoc, goPage, currentPage };   // for debugging
