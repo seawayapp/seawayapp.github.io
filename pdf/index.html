@@ -189,6 +189,7 @@ body.fs #viewer { --viewer-bg: #3a3d42; scrollbar-width: none; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 .seg button { border-radius: 0; border: 0; border-right: 1px solid var(--line); padding: 5px 12px; }
 .seg button:last-child { border-right: 0; }
+#imgA4Opts.dim { opacity: .4; pointer-events: none; }
 .seg button.on { background: var(--accent); color: #fff; }
 .val { color: var(--muted); font-size: 12px; min-width: 32px; }
 
@@ -318,7 +319,7 @@ body.lang-both .helpbody.lang-en { border-top: 1px solid var(--line); }
 <div id="status"></div>
 <div id="toast"></div>
 <div id="printArea"></div>
-<input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
+<input id="fileInput" type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/bmp,image/gif" multiple hidden>
 <input id="fontInput" type="file" accept=".ttf,.otf" hidden>
 
 <!-- signature dialog -->
@@ -413,6 +414,17 @@ body.lang-both .helpbody.lang-en { border-top: 1px solid var(--line); }
         </div>
       </section>
       <section>
+        <h4 data-i18n="sImg"></h4>
+        <div class="srow"><span data-i18n="sImgPage"></span>
+          <div class="seg" data-set="imgPage"><button data-v="a4">A4</button><button data-v="image" data-i18n="imgPageImage"></button></div></div>
+        <div id="imgA4Opts">
+          <div class="srow"><span data-i18n="sOrient"></span>
+            <div class="seg" data-set="imgOrient"><button data-v="auto" data-i18n="o_auto"></button><button data-v="portrait" data-i18n="o_portrait"></button><button data-v="landscape" data-i18n="o_landscape"></button></div></div>
+          <div class="srow"><span data-i18n="sMargin"></span> <input type="number" min="0" max="80" step="1" data-set="imgMargin"> mm</div>
+          <div class="srow"><label><input type="checkbox" data-set="imgEnlarge"> <span data-i18n="sEnlarge"></span></label></div>
+        </div>
+      </section>
+      <section>
         <h4 data-i18n="sPrint"></h4>
         <div class="srow"><span data-i18n="sDpi"></span>
           <select data-set="printDpi"><option value="150" data-i18n="dpi150"></option><option value="200" data-i18n="dpi200"></option><option value="300" data-i18n="dpi300"></option></select></div>
@@ -443,6 +455,7 @@ body.lang-both .helpbody.lang-en { border-top: 1px solid var(--line); }
       <h3>基本</h3>
       <ul>
         <li><b>打开</b>：点“打开”，或把 PDF 文件拖进窗口。</li>
+        <li><b>图片</b>：也可以打开或拖入 JPG / PNG 等图片，一次可选多张，每张放在一页 A4 上：大图缩小到页边距以内，小图保持原大小不放大，居中。纸张、方向、页边距在 ⚙ 设置 → 图片转 PDF 里调。图片上的字不能直接改：用“遮盖”盖住原字，再用“文本框”写新字，然后保存或打印成 PDF。</li>
         <li><b>保存</b>：用“打开”按钮选的文件可以直接覆盖保存；“另存为”可以存成新文件。建议先另存为，确认无误再替换原件。</li>
         <li>保存前所有修改都可以移动、修改、删除。保存后继续编辑也可以，下次保存会基于原始文件重新生成。</li>
         <li><b>打印</b> (Ctrl+P)：打印的是包含修改的页面，打印对话框里可以选页码范围和打印机。</li>
@@ -475,6 +488,7 @@ body.lang-both .helpbody.lang-en { border-top: 1px solid var(--line); }
       <h3>Basics</h3>
       <ul>
         <li><b>Open</b>: click “Open”, or drop a PDF onto the window.</li>
+        <li><b>Images</b>: you can also open or drop JPG / PNG and other images, several at once; each goes on its own A4 page: large images shrink to fit inside the margins, small ones keep their size (no enlarging), centred. Paper, orientation and margin are in ⚙ Settings → Images to PDF. Text in an image can’t be edited directly: hide it with “Cover”, write the new text with “Text box”, then save or print to PDF.</li>
         <li><b>Save</b>: a file chosen with “Open” can be overwritten directly; “Save As” writes a new file. It’s safest to Save As first and check the result.</li>
         <li>Until you save, every change can still be moved, edited or deleted. You can keep editing after saving; the next save is rebuilt from the original file.</li>
         <li><b>Print</b> (Ctrl+P) prints the pages with your changes; pick the page range and printer in the print dialog.</li>
@@ -595,8 +609,9 @@ window.PE_STR = {
   propFont: ['字体', 'Font'], propSize: ['字号', 'Size'], propColor: ['颜色', 'Color'], ttBold: ['粗体', 'Bold'],
   propStroke: ['线宽', 'Width'], propOpacity: ['不透明度', 'Opacity'],
   front: ['置顶', 'To front'], ttFront: ['移到最上层', 'Bring to front'], dup: ['复制', 'Duplicate'], ttDup: ['复制一份 (Ctrl+D)', 'Duplicate (Ctrl+D)'],
-  welcomeText: ['打开或拖入一个 PDF 文件开始。所有处理都在本机浏览器内完成，文件不会上传。',
-    'Open or drop a PDF file to start. Everything happens in this browser on your computer; nothing is uploaded.'],
+  welcomeText: ['打开或拖入一个 PDF 文件或图片开始（多张图片会合成一个多页 PDF）。所有处理都在本机浏览器内完成，文件不会上传。',
+    'Open or drop a PDF file or images to start (several images become one multi-page PDF). Everything happens in this browser on your computer; nothing is uploaded.'],
+  pickTypes: ['PDF 或图片', 'PDF or images'],
   openPdf: ['打开 PDF', 'Open PDF'],
   welcomeFeatures: ['阅读 · 文本框 · 修改原有文字 · 手写 / 图片签名 · 遮盖 · 高亮 · 画框 · 打印 · 全屏',
     'Read · text boxes · edit existing text · drawn / image signatures · cover · highlight · boxes · print · full screen'],
@@ -619,6 +634,11 @@ window.PE_STR = {
   zAuto: ['自动（上下滚动＝适合宽度，左右翻页＝整页）', 'Auto (scroll = fit width, flip = fit page)'],
   sGap: ['页面间距', 'Gap between pages'], sBg: ['背景颜色', 'Background color'],
   sText: ['新文本框的默认字体', 'Defaults for new text boxes'],
+  sImg: ['图片转 PDF', 'Images to PDF'], sImgPage: ['页面大小', 'Page size'], imgPageImage: ['跟图片一样', 'Same as image'],
+  sOrient: ['方向', 'Orientation'], o_auto: ['自动', 'Auto'], o_portrait: ['纵向', 'Portrait'], o_landscape: ['横向', 'Landscape'],
+  sMargin: ['页边距', 'Margin'], sEnlarge: ['小图片放大填满页面', 'Enlarge small images to fill the page'],
+  marginMm: ['边距 {0} mm', 'margin {0} mm'],
+  imgOpened: ['图片已放到页面上：{0}。可在 ⚙ 设置 → 图片转 PDF 里修改', 'Images placed on pages: {0}. Change this in ⚙ Settings → Images to PDF'],
   sPrint: ['打印', 'Printing'], sDpi: ['打印清晰度', 'Print quality'],
   dpi150: ['150 dpi（较快）', '150 dpi (faster)'], dpi200: ['200 dpi（推荐）', '200 dpi (recommended)'], dpi300: ['300 dpi（最清晰，较慢）', '300 dpi (sharpest, slower)'],
   sSave: ['保存', 'Saving'], sSuffix: ['另存为时文件名加上', 'Add to file name on Save As'],
@@ -636,7 +656,7 @@ window.PE_STR = {
   opening: ['正在打开…', 'Opening…'], askPw: ['这个 PDF 需要密码才能打开：', 'This PDF needs a password:'],
   wrongPw: ['密码不正确，请重新输入：', 'Wrong password, please try again:'], cantOpen: ['无法打开这个文件：{0}', 'Cannot open this file: {0}'],
   encrypted: ['这个 PDF 带有加密 / 权限保护：可以阅读，但暂时不能保存修改。', 'This PDF is encrypted or permission-protected: you can read it, but changes cannot be saved.'],
-  dropPdf: ['请拖入 PDF 文件', 'Please drop a PDF file'], hitTitle: ['点击修改这段文字', 'Click to edit this text'],
+  dropPdf: ['请打开 PDF 文件或图片', 'Please open a PDF file or images'], hitTitle: ['点击修改这段文字', 'Click to edit this text'],
   widthHandle: ['拖动改变宽度（自动换行）', 'Drag to set the width (text wraps)'],
   autoFont: ['英文字体显示不了这些字，已换成 {0}', 'The Latin font cannot show these characters; switched to {0}'],
   hintSelect: ['点击选中对象，拖动移动；双击文本框修改文字；拖动页面可选中原文复制。', 'Click to select, drag to move; double-click a text box to edit it; drag over the page to select and copy text.'],
@@ -714,6 +734,7 @@ const SET_KEY = 'pdfeditor.settings.v1';
 const DEFAULT_SET = {
   lang: /^zh/i.test(navigator.language || '') ? 'zh' : 'en', layout: 'single', cover: true, scroll: 'vertical',
   zoom: 'auto', gap: 14, bg: '#e8eaed', font: 'sans', size: 12, color: '#000000', printDpi: '200', suffix: '', confirmOverwrite: true,
+  imgPage: 'a4', imgOrient: 'auto', imgMargin: 10, imgEnlarge: false,
 };
 const SET = Object.assign({}, DEFAULT_SET, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY) || '{}'); } catch { return {}; } })());
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch {} };
@@ -921,12 +942,16 @@ function redo() {
 }
 
 /* ---------------------------------------------------------------- opening */
+const IMG_RE = /\.(png|jpe?g|webp|bmp|gif)$/i;
+const isPdfFile = f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+const isImgFile = f => IMG_RE.test(f.name) || /^image\//.test(f.type);
 async function pickAndOpen() {
   if (window.showOpenFilePicker) {
     try {
-      const [h] = await window.showOpenFilePicker({ types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
-      const f = await h.getFile();
-      return openBytes(new Uint8Array(await f.arrayBuffer()), f.name, h);
+      const hs = await window.showOpenFilePicker({ multiple: true, types: [
+        { description: t('pickTypes'), accept: { 'application/pdf': ['.pdf'], 'image/*': ['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif'] } }] });
+      const files = await Promise.all(hs.map(h => h.getFile()));
+      return openFiles(files, hs);
     } catch (e) {
       if (e.name === 'AbortError') return;
       console.warn(e);
@@ -935,16 +960,78 @@ async function pickAndOpen() {
   $('#fileInput').click();
 }
 $('#fileInput').addEventListener('change', async e => {
-  const f = e.target.files[0]; e.target.value = '';
-  if (f) openBytes(new Uint8Array(await f.arrayBuffer()), f.name, null);
+  const files = [...e.target.files]; e.target.value = '';
+  if (files.length) openFiles(files, null);
 });
+
+/* PDF → open it; images → each becomes one page of a new PDF (fit to A4, orientation follows the image) */
+async function openFiles(files, handles) {
+  const pi = files.findIndex(isPdfFile);
+  if (pi >= 0) return openBytes(new Uint8Array(await files[pi].arrayBuffer()), files[pi].name, handles ? handles[pi] : null);
+  const imgs = files.filter(isImgFile);
+  if (!imgs.length) { toast(t('dropPdf'), true); return; }
+  if (S.dirty && S.objs.length && !confirm(t('confirmOpen'))) return;
+  S.dirty = false;
+  setStatus(t('opening'));
+  try {
+    const bytes = await imagesToPdf(imgs);
+    const name = imgs[0].name.replace(/\.[^.]+$/, '') + '.pdf';
+    await openBytes(bytes, name, null);
+    S.srcImages = imgs;
+    toast(t('imgOpened', imgLayoutText()), false, 5000);
+  } catch (e) { setStatus(''); toast(t('cantOpen', e.message || e), true, 5000); }
+}
+function imgLayoutText() {
+  if (SET.imgPage !== 'a4') return t('imgPageImage');
+  return 'A4 · ' + t('o_' + SET.imgOrient) + ' · ' + t('marginMm', +SET.imgMargin || 0);
+}
+/* image-page settings changed while images are open: rebuild the pages, keep the added objects */
+async function relayoutImages() {
+  if (!S.srcImages || !S.srcImages.length) return;
+  const imgs = S.srcImages, objs = S.objs, images = S.images, name = S.name, dirty = S.dirty, cur = currentPage();
+  try {
+    const bytes = await imagesToPdf(imgs);
+    S.dirty = false;
+    await openBytes(bytes, name, null);
+    S.srcImages = imgs; S.images = images; S.dirty = dirty;
+    restore(JSON.stringify(objs));
+    goPage(Math.min(cur, S.pages.length - 1));
+    updateUI();
+  } catch (e) { toast(t('cantOpen', e.message || e), true, 5000); }
+}
+async function imagesToPdf(files) {
+  const pdf = await PL.PDFDocument.create();
+  for (const f of files) {
+    const bmp = await createImageBitmap(f);   // applies EXIF rotation of phone photos
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0); bmp.close && bmp.close();
+    const jpg = /jpe?g$/i.test(f.type) || /\.jpe?g$/i.test(f.name);
+    const blob = await new Promise(r => c.toBlob(r, jpg ? 'image/jpeg' : 'image/png', 0.92));
+    const data = new Uint8Array(await blob.arrayBuffer());
+    const im = jpg ? await pdf.embedJpg(data) : await pdf.embedPng(data);
+    const iw = c.width * 0.75, ih = c.height * 0.75;   // natural size: image pixels at 96 dpi, in points
+    let W, H, k;
+    if (SET.imgPage === 'a4') {
+      const land = SET.imgOrient === 'landscape' || (SET.imgOrient === 'auto' && c.width > c.height);
+      W = land ? 841.89 : 595.28; H = land ? 595.28 : 841.89;
+      const m = Math.max(0, Math.min(80, +SET.imgMargin || 0)) * 72 / 25.4;   // mm -> pt
+      k = Math.min((W - 2 * m) / iw, (H - 2 * m) / ih);
+      if (!SET.imgEnlarge) k = Math.min(k, 1);           // shrink big images to fit, never blow up small ones
+    } else {
+      k = 1; W = iw; H = ih;                             // page = image at natural size
+    }
+    const w = iw * k, h = ih * k;
+    pdf.addPage([W, H]).drawImage(im, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
+  }
+  return pdf.save();
+}
 
 async function openBytes(bytes, name, handle) {
   if (S.dirty && S.objs.length && !confirm(t('confirmOpen'))) return;
   await fontsReady;
   commitEditing();
   if (S.doc) { try { await S.doc.destroy(); } catch {} }
-  Object.assign(S, { doc: null, bytes, name, handle, encrypted: false, overwriteOk: false, pages: [], objs: [], images: {},
+  Object.assign(S, { doc: null, bytes, name, handle, srcImages: null, encrypted: false, overwriteOk: false, pages: [], objs: [], images: {},
     sel: null, editingId: null, undo: [], redo: [], dirty: false, placing: null, sheets: [], sheetEls: [] });
   objEls.clear(); pagesEl.innerHTML = ''; observer.disconnect();
   setStatus(t('opening'));
@@ -985,14 +1072,16 @@ window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth =
 window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', async e => {
   e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
-  const item = [...e.dataTransfer.items].find(it => it.kind === 'file');
-  if (!item) return;
-  let handle = null;
-  if (item.getAsFileSystemHandle) { try { handle = await item.getAsFileSystemHandle(); } catch {} }
-  const f = handle ? await handle.getFile() : item.getAsFile();
-  if (!f) return;
-  if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { toast(t('dropPdf'), true); return; }
-  openBytes(new Uint8Array(await f.arrayBuffer()), f.name, handle && handle.kind === 'file' ? handle : null);
+  const items = [...e.dataTransfer.items].filter(it => it.kind === 'file');
+  if (!items.length) return;
+  const handles = await Promise.all(items.map(async it => {
+    if (it.getAsFileSystemHandle) { try { const h = await it.getAsFileSystemHandle(); return h && h.kind === 'file' ? h : null; } catch {} }
+    return null;
+  }));
+  const files = await Promise.all(items.map(async (it, i) => handles[i] ? handles[i].getFile() : it.getAsFile()));
+  const ok = files.map((f, i) => [f, handles[i]]).filter(([f]) => f);
+  if (!ok.length) return;
+  openFiles(ok.map(x => x[0]), ok.map(x => x[1]));
 });
 
 /* ---------------------------------------------------------------- rendering */
@@ -2058,7 +2147,7 @@ async function printDoc() {
     }
     area.innerHTML = '';
     const scale = (+SET.printDpi || 200) / 72, n = doc.numPages;
-    let first = null;
+    let first = null; const sizes = new Map();   // each distinct page size gets a named @page, so mixed portrait/landscape print right
     for (let i = 1; i <= n; i++) {
       setStatus(t('preparingPrint', i, n));
       const page = await doc.getPage(i);
@@ -2070,12 +2159,17 @@ async function printDoc() {
       const blob = await new Promise(r => c.toBlob(r, 'image/png'));
       const url = URL.createObjectURL(blob); urls.push(url);
       const d = document.createElement('div'); d.className = 'pp';
+      const v1 = page.getViewport({ scale: 1 }), W = +v1.width.toFixed(2), H = +v1.height.toFixed(2), key = W + 'x' + H;
+      if (!sizes.has(key)) sizes.set(key, { name: 'ps' + sizes.size, W, H });
+      const sz = sizes.get(key);
+      d.style.page = sz.name; d.style.width = W + 'pt'; d.style.height = (H - 0.5) + 'pt';
       const img = new Image(); img.src = url; d.appendChild(img); area.appendChild(d);
       c.width = c.height = 0; page.cleanup();
     }
     const loaded = im => new Promise(r => { if (im.complete && im.naturalWidth) r(); else { im.onload = im.onerror = r; } });
     await Promise.race([Promise.all($$('img', area).map(loaded)), new Promise(r => setTimeout(r, 4000))]);
-    $('#pageStyle').textContent = `@page { size: ${first.width}pt ${first.height}pt; margin: 0; }`;
+    $('#pageStyle').textContent = `@page { size: ${first.width}pt ${first.height}pt; margin: 0; }\n` +
+      [...sizes.values()].map(z => `@page ${z.name} { size: ${z.W}pt ${z.H}pt; margin: 0; }`).join('\n');
     setStatus('');
     const cleanup = () => { area.innerHTML = ''; urls.forEach(u => URL.revokeObjectURL(u)); $('#pageStyle').textContent = ''; };
     window.addEventListener('afterprint', cleanup, { once: true });
@@ -2113,6 +2207,7 @@ function syncSettingsUI() {
     else el.value = v;
   });
   $$('#setDlg [data-val]').forEach(el => { el.textContent = SET[el.dataset.val] + ' px'; });
+  $('#imgA4Opts').classList.toggle('dim', SET.imgPage !== 'a4');
 }
 function changeSetting(k, v) {
   SET[k] = v; saveSettings();
@@ -2122,6 +2217,7 @@ function changeSetting(k, v) {
     layoutPages();
   } else if (k === 'gap' || k === 'bg') { applyViewClasses(); if (S.pages.length) applyZoom(); }
   else if (k === 'font' || k === 'size' || k === 'color') { S.defaults[k] = k === 'size' ? +v || 12 : v; updateProps(); }
+  else if (/^img/.test(k)) relayoutImages();
   syncSettingsUI(); updateViewButtons();
 }
 $$('#setDlg [data-set]').forEach(el => {
@@ -2203,7 +2299,7 @@ applyViewClasses();
 setTool('select');
 fontsReady = initFonts().catch(e => { console.error(e); toast(t('fontFail', e.message), true, 6000); });
 updateUI();
-window.__PE = { S, SET, FONTS, buildPdf, openBytes, changeSetting, printDoc, goPage, currentPage };   // for debugging
+window.__PE = { S, SET, FONTS, buildPdf, openBytes, openFiles, changeSetting, printDoc, goPage, currentPage };   // for debugging
 })();
 </script>
 </body>
