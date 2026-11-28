@@ -527,7 +527,7 @@ body.lang-both .helpbody.lang-en { border-top: 1px solid var(--line); }
   </div>
 </div>
 
-<script>window.PE_VERSION='2026.11.29-0144';</script>
+<script>window.PE_VERSION='2026.11.29-0154';</script>
 <script type="text/plain" id="pdfjs-worker">/**
  * @licstart The following is the entire license notice for the
  * JavaScript code in this page
@@ -694,6 +694,8 @@ window.PE_STR = {
   generating: ['正在生成 PDF…', 'Generating PDF…'],
   confirmOverwrite: ['将直接覆盖原文件“{0}”。\n\n建议第一次先用“另存为”保存成新文件，确认无误后再覆盖。\n\n确定覆盖吗？',
     'This will overwrite the original file “{0}”.\n\nTip: use “Save As” first and check the result before overwriting.\n\nOverwrite now?'],
+  saveHow: ['保存 PDF', 'Save the PDF'], saveDownload: ['下载到「下载」文件夹', 'Download to the Downloads folder'],
+  saveShare: ['分享 / 保存到…（文件管理器、WPS、微信等）', 'Share / save to… (Files, other apps)'],
   savedTo: ['已保存：{0}', 'Saved: {0}'], downloaded: ['已下载：{0}', 'Downloaded: {0}'],
   downloadedFolder: ['已下载到“下载”文件夹：{0}', 'Saved to your Downloads folder: {0}'],
   saveFail: ['保存失败：{0}', 'Save failed: {0}'], fontFail: ['字体加载失败：{0}', 'Font loading failed: {0}'],
@@ -2090,6 +2092,44 @@ function download(bytes, name) {
   a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
+/* Android Chrome often saves a blob: link as an empty (0 B) file — above all in an installed web app or an older
+   Chrome. So on tablets: download as a data: link (the bytes are in the link itself), or share the file to an app. */
+function downloadDataUrl(bytes, name) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const a = document.createElement('a');
+      a.href = String(r.result).replace(/^data:[^;,]*/, 'data:application/pdf');
+      a.download = name; document.body.appendChild(a); a.click(); a.remove(); res();
+    };
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(new Blob([bytes], { type: 'application/pdf' }));
+  });
+}
+function saveMobile(bytes, name) {
+  const file = (() => { try { return new File([bytes], name, { type: 'application/pdf' }); } catch { return null; } })();
+  const canShare = !!(file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'saveDlg';
+  m.innerHTML = '<div class="dialog" style="width:min(460px,94vw);padding:20px 22px"><b></b><p class="small" style="margin:6px 0 14px"></p>' +
+    '<div style="display:flex;flex-direction:column;gap:10px"><button class="primary" data-a="dl"></button>' +
+    (canShare ? '<button data-a="share"></button>' : '') + '<button data-a="close"></button></div></div>';
+  m.querySelector('b').textContent = t('saveHow');
+  m.querySelector('p').textContent = name;
+  m.querySelector('[data-a=dl]').textContent = '📥 ' + t('saveDownload');
+  if (canShare) m.querySelector('[data-a=share]').textContent = '📤 ' + t('saveShare');
+  m.querySelector('[data-a=close]').textContent = t('cancel');
+  m.onclick = async e => {
+    const a = e.target.closest('button') ? e.target.closest('button').dataset.a : (e.target === m ? 'close' : null);
+    if (!a) return;
+    if (a === 'close') { m.remove(); return; }
+    try {
+      if (a === 'dl') { await downloadDataUrl(bytes, name); toast(t('downloadedFolder', name), false, 5000); }
+      else { await navigator.share({ files: [file], title: name }); }
+      m.remove();
+    } catch (err) { if (err && err.name !== 'AbortError') toast(t('saveFail', err.message || err), true, 8000); }
+  };
+  document.body.appendChild(m);
+}
 async function writeHandle(h, bytes) {
   if (h.queryPermission && (await h.queryPermission({ mode: 'readwrite' })) !== 'granted') {
     if ((await h.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error(t('noWrite'));
@@ -2118,7 +2158,7 @@ async function save(saveAs) {
       if (h) { await writeHandle(h, out); S.handle = h; S.overwriteOk = true; toast(t('savedTo', h.name)); }
       else { download(out, suggestedName()); toast(t('downloaded', suggestedName())); }
     } else {
-      download(out, suggestedName()); toast(t('downloadedFolder', suggestedName()), false, 4000);
+      saveMobile(out, suggestedName());      // Android / iPad: no save dialog in the browser
     }
     S.dirty = false; updateUI();
   } catch (e) {
