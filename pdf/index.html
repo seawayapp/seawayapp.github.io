@@ -299,6 +299,7 @@ body.lang-both .helpbody.lang-en { border-top: 1px solid var(--line); }
       <p data-i18n="welcomeText"></p>
       <button id="btnOpen2" class="primary">📂 <span data-i18n="openPdf"></span></button>
       <p class="small" data-i18n="welcomeFeatures"></p>
+      <p class="small"><span id="verInfo"></span> · <a href="#" id="selfTest" data-i18n="selfTest"></a></p>
     </div>
   </div>
   <div id="pages"></div>
@@ -526,6 +527,7 @@ body.lang-both .helpbody.lang-en { border-top: 1px solid var(--line); }
   </div>
 </div>
 
+<script>window.PE_VERSION='2026.11.29-0144';</script>
 <script type="text/plain" id="pdfjs-worker">/**
  * @licstart The following is the entire license notice for the
  * JavaScript code in this page
@@ -659,6 +661,10 @@ window.PE_STR = {
   fontCour: ['Courier（仅英文）', 'Courier (Latin only)'], importedFont: ['{0}（导入）', '{0} (imported)'],
   confirmOpen: ['当前的修改还没有保存，确定要打开新文件吗？', 'You have unsaved changes. Open another file anyway?'],
   opening: ['正在打开…', 'Opening…'],
+  noFileGot: ['没有收到文件（{0}）。请换一个文件管理器选择，或把 PDF 先保存到「下载」文件夹再选。', 'No file arrived ({0}). Try another file manager, or save the PDF to Downloads first.'],
+  selfTest: ['🔧 自检', '🔧 Self-test'],
+  selfTestOk: ['自检通过：这个浏览器可以打开 PDF（{0}）。如果选文件后打不开，问题在选文件这一步。', 'Self-test passed: this browser can open PDFs ({0}). If a picked file will not open, the problem is in picking the file.'],
+  selfTestFail: ['自检失败：{0}（{1}）', 'Self-test failed: {0} ({1})'],
   openTimeout: ['打开超时。浏览器可能太旧（{0}），请把 Chrome 更新到最新版本再试。', 'Opening timed out. The browser may be too old ({0}); please update Chrome and try again.'],
   unexpected: ['出错了：{0}（{1}）', 'Something went wrong: {0} ({1})'], askPw: ['这个 PDF 需要密码才能打开：', 'This PDF needs a password:'],
   wrongPw: ['密码不正确，请重新输入：', 'Wrong password, please try again:'], cantOpen: ['无法打开这个文件：{0}', 'Cannot open this file: {0}'],
@@ -970,9 +976,13 @@ async function pickAndOpen() {
   }
   $('#fileInput').click();
 }
+// Android/iPad (no File System Access API): pick one file. Some Android file managers return nothing to the page
+// when the picker allows several files, so several images at once stay a desktop feature.
+if (!window.showOpenFilePicker) $('#fileInput').removeAttribute('multiple');
 $('#fileInput').addEventListener('change', async e => {
-  const files = [...e.target.files]; e.target.value = '';
+  const files = [...(e.target.files || [])]; e.target.value = '';
   if (files.length) openFiles(files, null);
+  else toast(t('noFileGot', browserInfo()), true, 9000);
 });
 
 /* PDF → open it; images → each becomes one page of a new PDF (fit to A4, orientation follows the image) */
@@ -2271,6 +2281,17 @@ $('#setReset').onclick = () => {
 
 /* ---------------------------------------------------------------- toolbar & keys */
 $('#btnOpen').onclick = pickAndOpen; $('#btnOpen2').onclick = pickAndOpen;
+$('#verInfo').textContent = 'v' + (window.PE_VERSION || '?') + ' · ' + browserInfo();
+// 🔧 self-test: make a small PDF here and open it — if this works, reading PDFs is fine and any trouble is in picking the file
+$('#selfTest').onclick = async e => {
+  e.preventDefault();
+  try {
+    const d = await PL.PDFDocument.create(); const pg = d.addPage([400, 300]);
+    pg.drawText('PDF Editor self-test OK', { x: 40, y: 150, size: 22 });
+    await openBytes(await d.save(), 'self-test.pdf', null);
+    if (S.pages.length) toast(t('selfTestOk', browserInfo()), false, 8000);
+  } catch (err) { toast(t('selfTestFail', err.message || err, browserInfo()), true, 12000); }
+};
 $('#btnSave').onclick = () => save(false); $('#btnSaveAs').onclick = () => save(true);
 $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo; $('#btnDelete').onclick = deleteSelected;
 $('#btnHelp').onclick = () => $('#helpDlg').classList.remove('hidden');

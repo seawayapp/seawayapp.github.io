@@ -1,11 +1,14 @@
 /* PDF 编辑器 offline: keep the whole editor (one HTML file) on the device.
-   Opens from the cache straight away (works with no network); when online, the cache is refreshed in the
-   background, so a new version shows up the next time the editor is opened. PDFs never pass through here. */
-const CACHE = 'pdf-editor-v1';
+   Online: always load the newest version from the site (and keep a copy). Offline or very slow: use the copy.
+   PDFs never pass through here. */
+const CACHE = 'pdf-editor-v2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  // fill the cache straight from the site (not the browser's HTTP cache, which may hold an older page)
+  e.waitUntil(caches.open(CACHE)
+    .then(c => Promise.all(CORE.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => r.ok ? c.put(u, r) : null).catch(() => null))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -18,16 +21,21 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin || !url.pathname.startsWith(new URL('./', location).pathname)) return;
-  const isPage = req.mode === 'navigate' || /\/(index\.html)?$/.test(url.pathname);
-  const key = isPage ? './index.html' : req;
+  const base = new URL('./', location).pathname;
+  if (url.origin !== location.origin || !url.pathname.startsWith(base)) return;
+  const isPage = req.mode === 'navigate' || url.pathname === base || url.pathname === base + 'index.html';
+  const key = isPage ? './index.html' : './' + url.pathname.slice(base.length);
   e.respondWith(caches.open(CACHE).then(async c => {
+    const net = fetch(req, { cache: 'no-cache' }).then(r => { if (r && r.ok) c.put(key, r.clone()); return r; });
+    const slow = new Promise(res => setTimeout(res, 8000, null));
+    try {
+      const r = await Promise.race([net, slow]);
+      if (r) return r;
+    } catch (_) { /* offline */ }
     const hit = await c.match(key, { ignoreSearch: true });
-    const fresh = fetch(req, { cache: 'no-cache' }).then(r => {
-      if (r && r.ok) c.put(key, r.clone());
-      return r;
-    }).catch(() => null);
-    if (hit) { e.waitUntil(fresh); return hit; }
-    return (await fresh) || new Response('离线：这个文件还没有缓存。请联网打开一次。', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    if (hit) { e.waitUntil(net.catch(() => null)); return hit; }
+    try { return await net; } catch (_) {
+      return new Response('离线：这个文件还没有缓存。请联网打开一次。', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
   }));
 });
