@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script src="../../nav-top.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作文纸生成器</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+    color: #333;
+    background: #e9ebee;
+  }
+  /* ---------- 控制面板 ---------- */
+  #panel {
+    position: fixed; left: 0; top: 56px; bottom: 0; width: 320px;
+    overflow-y: auto; background: #fff; border-right: 1px solid #d6d9de;
+    padding: 16px 18px 24px; z-index: 10;
+  }
+  #panel h1 { font-size: 19px; margin: 0 0 4px; }
+  #panel .sub { font-size: 12px; color: #888; margin-bottom: 14px; }
+  fieldset { border: 1px solid #e3e5e8; border-radius: 8px; margin: 0 0 12px; padding: 8px 12px 10px; }
+  legend { font-size: 13px; font-weight: 600; color: #555; padding: 0 4px; }
+  label.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; margin: 6px 0; }
+  label.row > span:first-child { flex: 0 0 auto; }
+  label.row input[type=text], label.row input[type=number], label.row select, label.row input[type=date] {
+    width: 150px; padding: 4px 6px; border: 1px solid #ccd0d5; border-radius: 5px; font: inherit;
+  }
+  label.row input[type=range] { width: 120px; }
+  label.row input[type=color] { width: 44px; height: 26px; padding: 0; border: 1px solid #ccd0d5; border-radius: 4px; }
+  .val { display: inline-block; min-width: 36px; text-align: right; color: #666; font-variant-numeric: tabular-nums; }
+  .styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px; }
+  .styles button {
+    border: 1.5px solid #d4d7dc; background: #fff; border-radius: 7px; padding: 4px 2px 3px; cursor: pointer;
+    font: inherit; font-size: 12px; color: #444;
+  }
+  .styles button svg { display: block; margin: 0 auto 2px; }
+  .styles button.on { border-color: #2f6fde; background: #eef4ff; color: #1d4fa8; }
+  .hint { font-size: 12px; color: #888; line-height: 1.5; }
+  #printBtn {
+    width: 100%; padding: 10px; border: 0; border-radius: 8px; background: #2f6fde; color: #fff;
+    font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 4px;
+  }
+  #printBtn:hover { background: #255bc0; }
+  #stats { font-size: 12px; color: #666; margin: 8px 0 0; text-align: center; }
+
+  /* ---------- 预览区 ---------- */
+  #pages { margin-left: 320px; padding: 24px 0 40px; display: flex; flex-direction: column; align-items: center; gap: 24px; }
+  .page {
+    width: 210mm; height: 297mm; background: #fff; position: relative; overflow: hidden;
+    box-shadow: 0 2px 10px rgba(0,0,0,.15);
+  }
+  .page .hdr { position: absolute; left: 12mm; right: 12mm; top: 10mm; font-size: 4.2mm; }
+  .hdr .line1 { display: flex; align-items: flex-end; gap: 5mm; flex-wrap: nowrap; white-space: nowrap; width: 100%; }
+  .hdr .f { display: flex; align-items: flex-end; font-weight: 600; flex: 1 1 0; min-width: 0; }
+  .hdr .f.ft { flex-grow: 1.5; }
+  .hdr .f.fd { flex-grow: 1.25; }
+  .hdr .u { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+            border-bottom: 0.35mm solid #444; padding: 0 1mm 0.4mm; margin-left: 1mm; font-weight: 600; text-align: center; }
+  .hdr .date { text-align: right; font-size: 3.4mm; color: #555; margin-top: 2.5mm; height: 4mm; }
+  .hdr .sep { border-top: 0.3mm solid #e6e6e6; margin-top: 2.5mm; }
+  .page svg.grid { position: absolute; left: 0; top: 0; width: 210mm; height: 297mm; }
+  .page .ftr { position: absolute; right: 12mm; bottom: 7mm; font-size: 3.6mm; font-weight: 600; }
+
+  @media (max-width: 900px) {
+    #panel { position: static; top: auto; width: auto; border-right: 0; border-bottom: 1px solid #d6d9de; }
+    #pages { margin-left: 0; overflow-x: auto; align-items: flex-start; padding: 16px; }
+  }
+  @media print {
+    body { background: #fff; }
+    #panel, .__snav { display: none !important; }
+    #pages { margin: 0; padding: 0; gap: 0; display: block; }
+    .page { box-shadow: none; page-break-after: always; break-after: page; }
+    .page:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div id="panel">
+  <h1>作文纸生成器</h1>
+  <div class="sub">设置好后点“生成 PDF / 打印”，在打印窗口选择“另存为 PDF”。</div>
+
+  <fieldset>
+    <legend>格子样式</legend>
+    <div class="styles" id="styles"></div>
+    <div id="styleOpts">
+      <label class="row" id="optRatio"><span>回宫内框大小</span><span><input type="range" id="ratio" min="40" max="80" step="1"><span class="val" id="ratioV"></span></span></label>
+      <label class="row" id="optCross"><span>回宫加十字中线</span><input type="checkbox" id="hgCross"></label>
+      <label class="row" id="optMargin"><span>沉底格 上/左/右留白</span><span><input type="range" id="margin" min="5" max="30" step="1"><span class="val" id="marginV"></span></span></label>
+      <label class="row" id="optBase"><span>沉底格 底部留白</span><span><input type="range" id="baseGap" min="0" max="15" step="1"><span class="val" id="baseGapV"></span></span></label>
+    </div>
+    <label class="row"><span>辅助线</span>
+      <select id="dash">
+        <option value="dash">虚线</option>
+        <option value="dot">点线</option>
+        <option value="solid">浅实线</option>
+      </select>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>格子与页数</legend>
+    <label class="row"><span>每行字数</span><input type="number" id="cols" min="5" max="30"></label>
+    <label class="row"><span>每页行数</span><input type="number" id="rows" min="3" max="40"></label>
+    <label class="row"><span>行间距 (mm)</span><input type="number" id="gap" min="0" max="10" step="0.5"></label>
+    <label class="row"><span>页数</span><input type="number" id="pagesN" min="1" max="50"></label>
+    <label class="row"><span>字数标记间隔</span>
+      <select id="mark">
+        <option value="0">不显示</option>
+        <option value="50">每 50 字</option>
+        <option value="100">每 100 字</option>
+        <option value="200">每 200 字</option>
+      </select>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>颜色</legend>
+    <label class="row"><span>格线颜色</span><input type="color" id="lineColor"></label>
+    <label class="row"><span>辅助线颜色</span><input type="color" id="guideColor"></label>
+    <label class="row"><span>格线粗细</span><span><input type="range" id="lineW" min="1" max="8" step="1"><span class="val" id="lineWV"></span></span></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>页眉</legend>
+    <label class="row"><span>题目</span><input type="text" id="title"></label>
+    <label class="row"><span>姓名</span><input type="text" id="name"></label>
+    <label class="row"><span>年级</span><input type="text" id="grade"></label>
+    <label class="row"><span>日期</span><input type="date" id="date"></label>
+    <p class="hint" style="margin:2px 0 6px">日期清空 = 页眉留空白横线，手写日期。</p>
+    <label class="row"><span>显示页眉</span><input type="checkbox" id="showHdr"></label>
+    <label class="row"><span>显示页码</span><input type="checkbox" id="showFtr"></label>
+  </fieldset>
+
+  <button id="printBtn">生成 PDF / 打印</button>
+  <div id="stats"></div>
+  <p class="hint">打印设置：纸张 A4，边距选“无”，缩放 100%。<br>设置会自动保存在本浏览器里。</p>
+  <p class="hint"><a href="#" id="reset">恢复默认设置</a></p>
+</div>
+
+<div id="pages"></div>
+
+<script>
+(function () {
+  const STYLES = [
+    { id: 'plain',    name: '方格' },
+    { id: 'tian',     name: '田字格' },
+    { id: 'mi',       name: '米字格' },
+    { id: 'huigong',  name: '回宫格' },
+    { id: 'chendi',   name: '沉底格' },
+    { id: 'chendiT',  name: '沉底+中线' },
+  ];
+  const DEFAULTS = {
+    style: 'huigong', ratio: 62, hgCross: false, margin: 14, baseGap: 0, dash: 'dash',
+    cols: 15, rows: 20, gap: 0, pagesN: 2, mark: '100',
+    lineColor: '#444444', guideColor: '#9aa0a6', lineW: 3,
+    title: '我的作文', name: '', grade: '', date: '', showHdr: true, showFtr: true,
+  };
+  const KEY = 'zuowenzhi-settings-v1';
+  let S = Object.assign({}, DEFAULTS);
+  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  // 网址参数可覆盖设置，例如 ?style=chendi&cols=12&rows=16
+  new URLSearchParams(location.search).forEach((v, k) => {
+    if (k in DEFAULTS) S[k] = typeof DEFAULTS[k] === 'boolean' ? v === '1' || v === 'true'
+                          : typeof DEFAULTS[k] === 'number' ? +v : v;
+  });
+  if (!S.date) S.date = new Date().toISOString().slice(0, 10);
+
+  const $ = id => document.getElementById(id);
+  const FIELDS = ['ratio','hgCross','margin','baseGap','dash','cols','rows','gap','pagesN','mark',
+                  'lineColor','guideColor','lineW','title','name','grade','date','showHdr','showFtr'];
+
+  // ---------- 样式按钮 ----------
+  const stylesBox = $('styles');
+  STYLES.forEach(st => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.id = st.id;
+    b.innerHTML = iconSvg(st.id) + st.name;
+    b.onclick = () => { S.style = st.id; sync(); };
+    stylesBox.appendChild(b);
+  });
+
+  function iconSvg(id) {
+    const s = Object.assign({}, S, { style: id });
+    const c = 30;
+    const g = guidePath(s, 1, 1, c - 2);
+    return `<svg width="${c}" height="${c}" viewBox="0 0 ${c} ${c}">
+      <path d="${g}" fill="none" stroke="#9aa0a6" stroke-width="0.9" stroke-dasharray="2 1.6"/>
+      <rect x="1" y="1" width="${c-2}" height="${c-2}" fill="none" stroke="#444" stroke-width="1.2"/></svg>`;
+  }
+
+  // ---------- 每个格子里的辅助线 ----------
+  function f(n) { return Math.round(n * 1000) / 1000; }
+  function guidePath(s, x, y, c) {
+    const cx = x + c / 2, cy = y + c / 2;
+    const cross = `M${f(cx)} ${f(y)}V${f(y + c)}M${f(x)} ${f(cy)}H${f(x + c)}`;
+    switch (s.style) {
+      case 'tian': return cross;
+      case 'mi':   return cross + `M${f(x)} ${f(y)}L${f(x + c)} ${f(y + c)}M${f(x + c)} ${f(y)}L${f(x)} ${f(y + c)}`;
+      case 'huigong': {
+        const r = c * s.ratio / 100, o = (c - r) / 2;
+        let d = `M${f(x + o)} ${f(y + o)}h${f(r)}v${f(r)}h${f(-r)}Z`;
+        if (s.hgCross) d += cross;
+        return d;
+      }
+      case 'chendi':
+      case 'chendiT': {
+        // “几”字形：上、左、右留白，底部贴住（或留一点）格子底边
+        const m = c * s.margin / 100, b = c * s.baseGap / 100;
+        const L = x + m, R = x + c - m, T = y + m, B = y + c - b;
+        let d = `M${f(L)} ${f(B)}V${f(T)}H${f(R)}V${f(B)}`;
+        if (b > 0) d += `M${f(L)} ${f(B)}H${f(R)}`;
+        if (s.style === 'chendiT') d += `M${f((L + R) / 2)} ${f(T)}V${f(B)}`;
+        return d;
+      }
+      default: return '';
+    }
+  }
+
+  // ---------- 生成页面 ----------
+  const PW = 210, PH = 297, MX = 12;
+  function esc(t) { return String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
+
+  function render() {
+    const cols = clamp(+S.cols || 15, 5, 30), rows = clamp(+S.rows || 20, 3, 40);
+    const pagesN = clamp(+S.pagesN || 1, 1, 50), gap = clamp(+S.gap || 0, 0, 10);
+    const top = S.showHdr ? 26 : 14, bottom = S.showFtr ? PH - 16 : PH - 12;
+    const availW = PW - 2 * MX, availH = bottom - top - gap * (rows - 1);
+    const c = Math.min(availW / cols, availH / rows);
+    const gw = c * cols, gh = c * rows + gap * (rows - 1);
+    const x0 = (PW - gw) / 2;
+    const y0 = top + (bottom - top - gh) / 2;
+    const lw = S.lineW * 0.1;                    // mm
+    const gwid = Math.max(0.12, lw * 0.55);
+    const dash = S.dash === 'dash' ? `stroke-dasharray="${f(c * 0.06)} ${f(c * 0.05)}"`
+               : S.dash === 'dot' ? `stroke-dasharray="0.01 ${f(c * 0.045)}" stroke-linecap="round"` : '';
+    const guideStrokeW = S.dash === 'dot' ? gwid * 1.6 : gwid;
+    const perPage = cols * rows, mark = +S.mark;
+
+    let html = '';
+    for (let p = 0; p < pagesN; p++) {
+      let guides = '', lines = '', marks = '';
+      for (let r = 0; r < rows; r++) {
+        const y = y0 + r * (c + gap);
+        // 本行外框 + 竖线
+        lines += `M${f(x0)} ${f(y)}h${f(gw)}v${f(c)}h${f(-gw)}Z`;
+        for (let k = 1; k < cols; k++) lines += `M${f(x0 + k * c)} ${f(y)}v${f(c)}`;
+        for (let k = 0; k < cols; k++) {
+          const x = x0 + k * c;
+          guides += guidePath(S, x, y, c);
+          const n = p * perPage + r * cols + k + 1;
+          if (mark && n % mark === 0) {
+            const t = String(n), fs = Math.min(2.0, c * 0.17);
+            const bw = fs * (0.62 * t.length + 0.9), bh = fs * 1.35;
+            const bx = x + c - bw - c * 0.04, by = y + c * 0.04;   // 右上角
+            marks += `<rect x="${f(bx)}" y="${f(by)}" width="${f(bw)}" height="${f(bh)}" rx="${f(bh * 0.3)}" fill="#fff" stroke="${S.lineColor}" stroke-width="0.18"/>`
+                   + `<text x="${f(bx + bw / 2)}" y="${f(by + bh * 0.74)}" font-size="${f(fs)}" text-anchor="middle" font-weight="700" fill="${S.lineColor}" font-family="Arial, sans-serif">${t}</text>`;
+          }
+        }
+      }
+      const hdr = S.showHdr ? `
+        <div class="hdr">
+          <div class="line1">
+            <span class="f ft">题目：<span class="u title">${esc(S.title) || '&nbsp;'}</span></span>
+            <span class="f">姓名：<span class="u">${esc(S.name) || '&nbsp;'}</span></span>
+            <span class="f">年级：<span class="u">${esc(S.grade) || '&nbsp;'}</span></span>
+            <span class="f fd">日期：<span class="u">${S.date ? esc(S.date.replace(/-0?/g, '/')) : '&nbsp;'}</span></span>
+          </div>
+          <div class="sep"></div>
+        </div>` : '';
+      const ftr = S.showFtr ? `<div class="ftr">第 ${p + 1} 页 / 共 ${pagesN} 页</div>` : '';
+      html += `<div class="page">${hdr}
+        <svg class="grid" viewBox="0 0 ${PW} ${PH}" xmlns="http://www.w3.org/2000/svg">
+          ${guides ? `<path d="${guides}" fill="none" stroke="${S.guideColor}" stroke-width="${f(guideStrokeW)}" ${dash}/>` : ''}
+          <path d="${lines}" fill="none" stroke="${S.lineColor}" stroke-width="${f(lw)}" stroke-linejoin="miter"/>
+          ${marks}
+        </svg>${ftr}</div>`;
+    }
+    $('pages').innerHTML = html;
+    $('stats').textContent = `格子 ${c.toFixed(1)} mm · 每页 ${perPage} 字 · 共 ${perPage * pagesN} 字`;
+  }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  // ---------- 表单 <-> 设置 ----------
+  function fillForm() {
+    FIELDS.forEach(k => {
+      const el = $(k);
+      if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k];
+    });
+  }
+  function sync() {
+    document.querySelectorAll('#styles button').forEach(b => b.classList.toggle('on', b.dataset.id === S.style));
+    const hg = S.style === 'huigong', cd = S.style === 'chendi' || S.style === 'chendiT';
+    $('optRatio').style.display = hg ? '' : 'none';
+    $('optCross').style.display = hg ? '' : 'none';
+    $('optMargin').style.display = cd ? '' : 'none';
+    $('optBase').style.display = cd ? '' : 'none';
+    $('ratioV').textContent = S.ratio + '%';
+    $('marginV').textContent = S.margin + '%';
+    $('baseGapV').textContent = S.baseGap + '%';
+    $('lineWV').textContent = (S.lineW * 0.1).toFixed(1) + 'mm';
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+    render();
+  }
+  FIELDS.forEach(k => {
+    const el = $(k);
+    el.addEventListener('input', () => {
+      S[k] = el.type === 'checkbox' ? el.checked : (el.type === 'range' ? +el.value : el.value);
+      sync();
+    });
+  });
+  $('printBtn').onclick = () => window.print();
+  $('reset').onclick = e => {
+    e.preventDefault();
+    S = Object.assign({}, DEFAULTS, { date: new Date().toISOString().slice(0, 10) });
+    fillForm(); sync();
+  };
+  fillForm(); sync();
+})();
+</script>
+</body>
+</html>
